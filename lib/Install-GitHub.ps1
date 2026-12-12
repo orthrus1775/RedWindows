@@ -12,11 +12,21 @@ function Get-GitHubReleaseAsset {
         "https://api.github.com/repos/$Repo/releases/latest"
     }
 
+    $headers = @{ 'User-Agent' = 'RedWindows-installer' }
+    if ($script:GitHubToken) {
+        $headers['Authorization'] = "Bearer $($script:GitHubToken)"
+    }
+
     Write-Status "[-] [$Name] resolving release for $Repo $(if ($Tag) { "(tag: $Tag)" })" 'Cyan'
     try {
-        $release = Invoke-RestMethod -Uri $uri -Headers @{ 'User-Agent' = 'RedWindows-installer' }
+        $release = Invoke-RestMethod -Uri $uri -Headers $headers
     } catch {
-        Write-Status "[!] [$Name] could not query GitHub releases: $($_.Exception.Message)" 'Yellow'
+        $msg = $_.Exception.Message
+        if ($_.Exception.Response.StatusCode -in @(403, 429) -or $msg -match 'rate limit') {
+            Write-Status "[!] [$Name] GitHub API rate limit hit - set `$script:GitHubToken to increase limit: $msg" 'Yellow'
+        } else {
+            Write-Status "[!] [$Name] could not query GitHub releases: $msg" 'Yellow'
+        }
         return $null
     }
 
@@ -56,6 +66,12 @@ function Install-GitHubReleaseAsset {
         Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $destFile -UseBasicParsing
     } catch {
         Write-Status "[!] [$Name] download failed: $($_.Exception.Message)" 'Yellow'
+        Add-Result -Name $Name -Status Skipped -Detail "download failed: $($_.Exception.Message)"
+        return $false
+    }
+    if (-not (Test-Path -LiteralPath $destFile) -or (Get-Item -LiteralPath $destFile).Length -eq 0) {
+        Write-Status "[!] [$Name] download produced empty or missing file" 'Yellow'
+        Add-Result -Name $Name -Status Skipped -Detail 'download produced empty or missing file'
         return $false
     }
 

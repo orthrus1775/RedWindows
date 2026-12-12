@@ -193,30 +193,51 @@ function Set-TerminalHosts {
     }
 }
 
+function Invoke-RebuildTool {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Tool
+    )
+
+    $dispatch = [ordered]@{
+        'ConfuserEx'  = { Install-ConfuseEx }
+        'FaceDancer'  = { Install-FaceDancerOffline }
+        'CrystalKit'  = { Install-CrystalKit }
+        'Reflectra'   = { Install-Reflectra }
+        'Client'      = { Install-Client }
+    }
+
+    if (-not $dispatch.ContainsKey($Tool)) {
+        Write-Status "[!] [Rebuild] unknown tool '$Tool'" 'Yellow'
+        Write-Status "    Available: $($dispatch.Keys -join ', ')" 'Yellow'
+        return $false
+    }
+
+    Write-Status "[-] [Rebuild] rebuilding $Tool" 'Cyan'
+    return (& $dispatch[$Tool])
+}
+
 function Set-Rebuild {
-    $sourcePath  = Join-Path $script:ToolsRoot 'RedWindows.ps1'
     $rebuildPath = Join-Path $script:ToolsRoot 'Rebuild.ps1'
 
     Write-Status "[-] [Rebuild script] generating $rebuildPath" 'Cyan'
     try {
-        if (-not (Test-Path -LiteralPath $sourcePath)) {
-            Write-Status "[!] [Rebuild script] $sourcePath not found - skipping" 'Yellow'
-            Add-Result -Name 'Rebuild script' -Status Skipped -Detail "$sourcePath not found"
-            return $false
-        }
-
-        $content = Get-Content -LiteralPath $sourcePath -Raw
-
-        # Interactive rebuilds should survive chatty-tool stderr instead of aborting.
-        $content = $content.Replace("`$ErrorActionPreference = 'Stop'", "`$ErrorActionPreference = 'Continue'")
-
-        # Swap staged Main for env init only; lib is already dotsourced at script scope.
-        $replacement = '${1}Initialize-Environment'
-        $content = $content -replace '(?m)^(\s*)Main\s*$', $replacement
-
+        $content = @'
+#Requires -RunAsAdministrator
+param(
+    [Parameter(Mandatory)]
+    [string]$Tool
+)
+$ErrorActionPreference = 'Continue'
+. (Join-Path $PSScriptRoot 'RedWindows.ps1')
+$script:RebuildOnly = $true
+Initialize-Environment
+Invoke-RebuildTool -Tool $Tool
+'@
         Set-Content -LiteralPath $rebuildPath -Value $content -NoNewline -Encoding UTF8
 
         Write-Status "[+] [Rebuild script] generated $rebuildPath" 'Green'
+        Write-Status "    Usage: Rebuild.ps1 -Tool <name>  (ConfuserEx, FaceDancer, CrystalKit, Reflectra, Client)" 'DarkGray'
         Add-Result -Name 'Rebuild script' -Status Installed -Detail $rebuildPath
         return $true
     } catch {

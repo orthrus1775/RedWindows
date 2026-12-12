@@ -2325,5 +2325,24 @@
         }
       ]
     }
+  ],
+  "nimPackages": [
+    "winim",
+    "nimcrypto",
+    "docopt",
+    "psutil",
+    "nimprotect",
+    "supersnappy",
+    "argparse",
+    "ptr_math",
+    "strenc",
+    "libp2p",
+    "ws",
+    "zippy",
+    "iputils",
+    "socks5",
+    "daemon",
+    "tiny_sqlite",
+    "dnsclient"
   ]
 }

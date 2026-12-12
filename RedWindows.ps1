@@ -36,9 +36,8 @@ $script:AttackerUsername    = 'attacker'
 $script:AttackerPassword    = 'GoCyber2026!!'
 $script:RangeAdminUsername  = 'range_admin'
 $script:RangeAdminPassword  = '1qaz2wsx!QAZ@WSX'
-
-$script:ToolsRoot       = 'C:\Tools'
-$script:PayloadRoot     = 'C:\Payloads'
+$script:GitHubToken         = ''   # optional PAT - increases API rate limit from 60 to 5000/hr
+$script:RebuildOnly         = $false  # set by Rebuild.ps1 to skip git clone/pull steps
 
 # =============================================================================
 # Library loader

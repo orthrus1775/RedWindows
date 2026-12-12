@@ -21,7 +21,6 @@ function Save-SelfCopy {
     $persistentPackages = Join-Path $script:ToolsRoot 'packages.json'
     $persistentWslPackages = Join-Path $script:ToolsRoot 'wsl_packages.json'
     $persistentTerminalHosts = Join-Path $script:ToolsRoot 'Set-TerminalHosts.ps1'
-    $persistentVault = Join-Path $script:ToolsRoot 'vault.enc'
 
     # Use RedWindowsRoot (set when the entry script loaded), not $PSCommandPath —
     # inside dotsourced lib\*.ps1, $PSCommandPath can point at lib\Staging.ps1 and
@@ -36,7 +35,6 @@ function Save-SelfCopy {
     $packagesSource = Join-Path $repoRoot 'packages.json'
     $wslPackagesSource = Join-Path $repoRoot 'wsl_packages.json'
     $terminalHostsSource = Join-Path $repoRoot 'Set-TerminalHosts.ps1'
-    $vaultSource = Join-Path $repoRoot 'vault.enc'
 
     # Already running from C:\Tools (post-reboot stages): source == destination.
     # Do not Remove-Item lib and then Copy-Item onto itself — that deletes the tree.
@@ -78,11 +76,7 @@ function Save-SelfCopy {
         Copy-Item -Path $terminalHostsSource -Destination $persistentTerminalHosts -Force
     }
 
-    if (Test-Path -LiteralPath $vaultSource) {
-        Copy-Item -Path $vaultSource -Destination $persistentVault -Force
-    }
-
-    Write-Status "[+] [Self-copy] $persistentScript + lib\ + packages.json (+ wsl_packages.json / Set-TerminalHosts.ps1 / vault.enc if present)" 'Green'
+    Write-Status "[+] [Self-copy] $persistentScript + lib\ + packages.json (+ wsl_packages.json / Set-TerminalHosts.ps1 if present)" 'Green'
     return $persistentScript
 }
 

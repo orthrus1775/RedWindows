@@ -145,19 +145,25 @@ function Set-QuickAccess {
 }
 
 function Set-Background {
-    # Pulled from the repo rather than requiring a local Background.png next to the script.
-    $imageUrl  = 'https://raw.githubusercontent.com/orthrus1775/RedWindows/main/Background.png'
     $imageDir  = Join-Path $env:USERPROFILE 'Documents'
     $imagePath = Join-Path $imageDir 'Background.png'
 
-    Write-Status "[-] [Background] downloading $imageUrl" 'Cyan'
+    $source = @(
+        (Join-Path $script:RedWindowsRoot 'Background.png'),
+        (Join-Path $script:ToolsRoot 'Background.png')
+    ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+
+    Write-Status "[-] [Background] setting wallpaper" 'Cyan'
     try {
+        if (-not $source) {
+            throw 'Background.png not found under RedWindowsRoot or ToolsRoot'
+        }
         if (-not (Test-Path $imageDir)) {
             New-Item -ItemType Directory -Path $imageDir -Force | Out-Null
         }
-        Invoke-WebRequest -Uri $imageUrl -OutFile $imagePath -UseBasicParsing
+        Copy-Item -LiteralPath $source -Destination $imagePath -Force
     } catch {
-        Write-Status "[!] [Background] download failed: $($_.Exception.Message)" 'Yellow'
+        Write-Status "[!] [Background] $($_.Exception.Message)" 'Yellow'
         Add-Result -Name 'Background' -Status Skipped -Detail $_.Exception.Message
         return
     }
@@ -309,26 +315,24 @@ function Set-HighPerformancePowerPlan {
 }
 
 function New-RangeAdminUser {
-    Write-StatusMessage "Creating range_admin user..."
-
-    $Password = ConvertTo-SecureString -String $script:RangeAdminPassword -AsPlainText -Force
-    $Username = $script:RangeAdminUsername
-
+    $username = $script:RangeAdminUsername
+    Write-Status "[-] [range_admin user] creating local user" 'Cyan'
     try {
-        $existingUser = Get-LocalUser -Name $Username -ErrorAction SilentlyContinue
-        if ($existingUser) {
-            Write-StatusMessage "User $Username already exists, skipping creation" "WARNING"
+        if (Get-LocalUser -Name $username -ErrorAction SilentlyContinue) {
+            Write-Status "[+] [range_admin user] $username already exists - skipping" 'DarkGray'
+            Add-Result -Name 'range_admin user' -Status Installed -Detail 'already present'
             return
         }
 
-        New-LocalUser $Username -Password $Password -FullName "Range Admin" -Description "Range Engineering User" -PasswordNeverExpires
-        Write-StatusMessage "User $Username created successfully"
+        $password = ConvertTo-SecureString -String $script:RangeAdminPassword -AsPlainText -Force
+        New-LocalUser $username -Password $password -FullName 'Range Admin' -Description 'Range Engineering User' -PasswordNeverExpires
+        Add-LocalGroupMember -Group 'Administrators' -Member $username
 
-        Add-LocalGroupMember -Group "Administrators" -Member $Username
-        Write-StatusMessage "User $Username added to Administrators group"
-    }
-    catch {
-        Write-StatusMessage "Error creating user $Username : $_" "ERROR"
+        Write-Status "[+] [range_admin user] $username created and added to Administrators" 'Green'
+        Add-Result -Name 'range_admin user' -Status Installed -Detail $username
+    } catch {
+        Write-Status "[!] [range_admin user] $($_.Exception.Message)" 'Yellow'
+        Add-Result -Name 'range_admin user' -Status Skipped -Detail $_.Exception.Message
     }
 }
 
@@ -775,10 +779,6 @@ function Install-WslKernelMsi {
         Write-Status "[!] [WSL] kernel MSI failed: $($_.Exception.Message)" 'Yellow'
     }
     return $false
-}
-
-function Install-WslKernelUpdate {
-    return [bool](Install-WslKernelMsi)
 }
 
 function Install-WslUbuntuAppx {

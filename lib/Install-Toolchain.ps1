@@ -108,43 +108,40 @@ function Install-MsysToolchain {
 }
 
 function Install-NimPackages {
-    $nimPackages = @(
-        'winim',
-        'nimcrypto',
-        'docopt',
-        'psutil',
-        'nimprotect',
-        'supersnappy',
-        'argparse',
-        'ptr_math',
-        'strenc',
-        'libp2p',
-        'ws',
-        'zippy',
-        'iputils',
-        'socks5',
-        'daemon',
-        'tiny_sqlite',
-        'dnsclient'
-    )
+    $catalogPath = Join-Path $script:RedWindowsRoot 'packages.json'
+    if (-not (Test-Path -LiteralPath $catalogPath)) {
+        $catalogPath = Join-Path $script:ToolsRoot 'packages.json'
+    }
+    if (-not (Test-Path -LiteralPath $catalogPath)) {
+        Write-Status "[!] [Nim packages] packages.json not found" 'Yellow'
+        Add-Result -Name 'Nim packages' -Status Skipped -Detail 'packages.json not found'
+        return $false
+    }
+
+    $nimPackages = @((Get-Content -LiteralPath $catalogPath -Raw -Encoding UTF8 | ConvertFrom-Json).nimPackages)
+    if ($nimPackages.Count -eq 0) {
+        Write-Status "[+] [Nim packages] no nimPackages defined in packages.json - skipping" 'DarkGray'
+        return $true
+    }
 
     Update-SessionPath
     if (-not (Get-Command nimble -ErrorAction SilentlyContinue)) {
         Write-Status "[!] [Nim packages] nimble is not on PATH - install Nim first" 'Yellow'
+        Add-Result -Name 'Nim packages' -Status Skipped -Detail 'nimble not on PATH'
         return $false
     }
 
-    foreach ($pkg in $nimPackages) {
-        Write-Status "[-] [Nim packages] nimble install $pkg" 'Cyan'
-        nimble install -y $pkg 
-        if ($LASTEXITCODE -ne 0) {
-            Write-Status "[!] [Nim packages] $pkg failed (exit $LASTEXITCODE)" 'Yellow'
-            Add-Result -Name "Nim package: $pkg" -Status Skipped -Detail "nimble install failed (exit $LASTEXITCODE)"
-            continue
-        }
-        Write-Status "[+] [Nim packages] $pkg installed" 'Green'
-        Add-Result -Name "Nim package: $pkg" -Status Installed -Detail 'nimble'
+    Write-Status "[-] [Nim packages] installing $($nimPackages.Count) packages" 'Cyan'
+    & nimble install -y @nimPackages
+    if ($LASTEXITCODE -ne 0) {
+        Write-Status "[!] [Nim packages] nimble install failed (exit $LASTEXITCODE)" 'Yellow'
+        Add-Result -Name 'Nim packages' -Status Skipped -Detail "nimble install failed (exit $LASTEXITCODE)"
+        return $false
     }
+
+    Write-Status "[+] [Nim packages] $($nimPackages.Count) packages installed" 'Green'
+    Add-Result -Name 'Nim packages' -Status Installed -Detail ($nimPackages -join ', ')
+    return $true
 }
 
 function Enable-NetFx35Feature {
@@ -234,7 +231,7 @@ function Install-VS2022Components {
 }
 
 function Install-Jdk17 {
-    $jdkUrl  = 'https://download.java.net/java/GA/jdk17.0.1/2a2082e5a09d4267845be086888add4f/12/GPL/openjdk-17.0.1_windows-x64_bin.zip'
+    $jdkUrl  = 'https://download.java.net/java/GA/jdk17.0.2/dfd4a8d0985749f896bed50d99f26a2/8/GPL/openjdk-17.0.2_windows-x64_bin.zip'
     $jdkHome = 'C:\Program Files\jdk-17.0.2'
     $jdkBin  = Join-Path $jdkHome 'bin'
 
@@ -505,14 +502,44 @@ function New-CombinedBofCna {
 }
 
 function Install-ConfuseEx {
-    Push-Location $script:SharpToolsRoot
-    mkdir ConfuserEx-Build
-    cd ConfuserEx-Build
-    git clone https://github.com/mkaring/ConfuserEx.git
-    cd ConfuserEx
-    git clone https://github.com/0xd4d/dnlib.git
-    dotnet restore Confuser2.sln
-    dotnet build Confuser2.sln -c Release
+    Write-Status "[-] [ConfuserEx] building from source" 'Cyan'
+    try {
+        $buildDir = Join-Path $script:SharpToolsRoot 'ConfuserEx-Build'
+        $cloneDir = Join-Path $buildDir 'ConfuserEx'
+
+        if (-not (Test-Path -LiteralPath $buildDir)) {
+            New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
+        }
+
+        if (-not (Test-Path -LiteralPath $cloneDir)) {
+            Invoke-NativeQuiet { git clone https://github.com/mkaring/ConfuserEx.git $cloneDir 2>&1 | Out-Null }
+            if ($LASTEXITCODE -ne 0) { throw "git clone ConfuserEx failed (exit $LASTEXITCODE)" }
+        }
+
+        $dnlibDir = Join-Path $cloneDir 'dnlib'
+        if (-not (Test-Path -LiteralPath $dnlibDir)) {
+            Invoke-NativeQuiet { git clone https://github.com/0xd4d/dnlib.git $dnlibDir 2>&1 | Out-Null }
+            if ($LASTEXITCODE -ne 0) { throw "git clone dnlib failed (exit $LASTEXITCODE)" }
+        }
+
+        Push-Location $cloneDir
+        try {
+            Invoke-NativeQuiet { dotnet restore Confuser2.sln 2>&1 | Out-Null }
+            if ($LASTEXITCODE -ne 0) { throw "dotnet restore failed (exit $LASTEXITCODE)" }
+            Invoke-NativeQuiet { dotnet build Confuser2.sln -c Release 2>&1 | Out-Null }
+            if ($LASTEXITCODE -ne 0) { throw "dotnet build failed (exit $LASTEXITCODE)" }
+        } finally {
+            Pop-Location
+        }
+
+        Write-Status "[+] [ConfuserEx] built at $cloneDir" 'Green'
+        Add-Result -Name 'ConfuserEx' -Status Installed -Detail $cloneDir
+        return $true
+    } catch {
+        Write-Status "[!] [ConfuserEx] $($_.Exception.Message)" 'Yellow'
+        Add-Result -Name 'ConfuserEx' -Status Skipped -Detail $_.Exception.Message
+        return $false
+    }
 }
 
 function Install-FaceDancerOffline {

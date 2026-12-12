@@ -311,6 +311,15 @@ function Invoke-GitCloneOrUpdate {
 
     $existed = Test-Path $CloneDir
 
+    if ($script:RebuildOnly) {
+        if ($existed) {
+            Write-Status "[-] [$Name] rebuild mode - skipping git update, using $CloneDir" 'DarkGray'
+            return $true
+        }
+        Write-Status "[!] [$Name] rebuild mode but $CloneDir not found - run without rebuild flag to clone first" 'Yellow'
+        return $false
+    }
+
     for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
         try {
             if ($existed) {
@@ -660,14 +669,14 @@ function Install-FromSourceRust {
             Write-Status "[!] [$Name] rustup target add $Target failed (exit $LASTEXITCODE)" 'Yellow'
             return $false
         }
-        # $cargoArgs += @('--target', $Target)
-        # $outDir = "$cloneDir\target\$Target\release"
+        $cargoArgs += @('--target', $Target)
+        $outDir = "$cloneDir\target\$Target\release"
     }
 
     Write-Status "[-] [$Name] cargo $($cargoArgs -join ' ')" 'Cyan'
     Push-Location $cloneDir
     try {
-        cargo build --target $Target --release
+        & cargo @cargoArgs
         if ($LASTEXITCODE -ne 0) {
             Write-Status "[!] [$Name] cargo build failed (exit $LASTEXITCODE)" 'Yellow'
             return $false
