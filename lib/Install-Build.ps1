@@ -534,6 +534,8 @@ function Install-FromSourceGo {
         [string]$Name,
         [string]$Repo,
         [string]$DestRoot = $script:ToolsRoot,
+        # Optional single file, e.g. YoinkLighter.go -> `go build YoinkLighter.go`.
+        [string]$Source,
         # Build-time env vars for cross-compile (e.g. CGO_ENABLED/GOARCH/GOOS).
         [hashtable]$Env,
         [switch]$SubModule
@@ -555,17 +557,27 @@ function Install-FromSourceGo {
     }
 
     $outExe = Join-Path $cloneDir "$Name.exe"
-    Write-Status "[-] [$Name] go build" 'Cyan'
+    if ($Source) {
+        Write-Status "[-] [$Name] go build $Source" 'Cyan'
+    } else {
+        Write-Status "[-] [$Name] go build" 'Cyan'
+    }
     Push-Location $cloneDir
     $savedEnv = @{}
     try {
-        foreach ($key in $Env.Keys) {
-            $savedEnv[$key] = [Environment]::GetEnvironmentVariable($key)
-            Set-Item -Path "Env:$key" -Value $Env[$key]
+        if ($Env) {
+            foreach ($key in $Env.Keys) {
+                $savedEnv[$key] = [Environment]::GetEnvironmentVariable($key)
+                Set-Item -Path "Env:$key" -Value $Env[$key]
+            }
         }
 
         # go build stderr is chatty; Invoke-NativeQuiet avoids EAP Stop aborts.
-        Invoke-NativeQuiet { go build -o $outExe . *>$null }
+        if ($Source) {
+            Invoke-NativeQuiet { go build $Source *>$null }
+        } else {
+            Invoke-NativeQuiet { go build -o $outExe . *>$null }
+        }
         if ($LASTEXITCODE -ne 0) {
             Write-Status "[!] [$Name] go build failed (exit $LASTEXITCODE)" 'Yellow'
             return $false
@@ -1004,6 +1016,35 @@ function Install-Pipx {
 
     Write-Status "[+] [pipx] installed via pip" 'Green'
     Add-Result -Name 'pipx' -Status Installed -Detail 'pip:pipx'
+    return $true
+}
+
+function Install-RustToolChain {
+    Update-SessionPath
+    if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+        Write-Status "[!] [Rust toolchain] rustup is not on PATH - skipping" 'Yellow'
+        Add-Result -Name 'Rust toolchain 1.85.0' -Status Failed -Detail 'rustup not on PATH'
+        return $false
+    }
+
+    Write-Status "[-] [Rust toolchain] rustup toolchain install 1.85.0 (rustfmt, clippy)" 'Cyan'
+    Invoke-NativeQuiet { rustup toolchain install 1.85.0 --component rustfmt,clippy *>$null }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Status "[!] [Rust toolchain] toolchain install failed (exit $LASTEXITCODE)" 'Yellow'
+        Add-Result -Name 'Rust toolchain 1.85.0' -Status Failed -Detail "rustup toolchain install (exit $LASTEXITCODE)"
+        return $false
+    }
+
+    Write-Status "[-] [Rust toolchain] rustup target add x86_64-pc-windows-gnu --toolchain 1.85.0" 'Cyan'
+    Invoke-NativeQuiet { rustup target add x86_64-pc-windows-gnu --toolchain 1.85.0 *>$null }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Status "[!] [Rust toolchain] target add failed (exit $LASTEXITCODE)" 'Yellow'
+        Add-Result -Name 'Rust toolchain 1.85.0' -Status Failed -Detail "rustup target add (exit $LASTEXITCODE)"
+        return $false
+    }
+
+    Write-Status "[+] [Rust toolchain] 1.85.0 + x86_64-pc-windows-gnu installed" 'Green'
+    Add-Result -Name 'Rust toolchain 1.85.0' -Status Installed -Detail 'x86_64-pc-windows-gnu'
     return $true
 }
 

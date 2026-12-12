@@ -30,6 +30,45 @@ function New-SshKeyPair {
     }
 }
 
+function Install-SshConfig {
+    Write-Status "[-] [SSH config] copying to attacker ~/.ssh/config" 'Cyan'
+    try {
+        $source = @(
+            (Join-Path $script:RedWindowsRoot 'lib\ssh-config'),
+            (Join-Path $script:ToolsRoot 'lib\ssh-config')
+        ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+
+        if (-not $source) {
+            throw 'lib\ssh-config not found under RedWindowsRoot or ToolsRoot'
+        }
+
+        $destPaths = @()
+        if ($script:AttackerUsername) {
+            $destPaths += (Join-Path "C:\Users\$($script:AttackerUsername)" '.ssh\config')
+        }
+        $current = Join-Path $env:USERPROFILE '.ssh\config'
+        if ($destPaths -notcontains $current) {
+            $destPaths += $current
+        }
+
+        foreach ($dest in $destPaths) {
+            $sshDir = Split-Path -Parent $dest
+            if (-not (Test-Path -LiteralPath $sshDir)) {
+                New-Item -ItemType Directory -Path $sshDir -Force | Out-Null
+            }
+            Copy-Item -LiteralPath $source -Destination $dest -Force
+            Write-Status "[+] [SSH config] $source -> $dest" 'Green'
+        }
+
+        Add-Result -Name 'SSH config' -Status Installed -Detail ($destPaths -join ', ')
+        return $true
+    } catch {
+        Write-Status "[!] [SSH config] failed: $($_.Exception.Message)" 'Yellow'
+        Add-Result -Name 'SSH config' -Status Skipped -Detail $_.Exception.Message
+        return $false
+    }
+}
+
 function Set-SshCopyIdFunction {
     Write-Status "[-] [ssh-copy-id] adding function to PowerShell profile" 'Cyan'
     try {
@@ -102,24 +141,12 @@ function Set-TerminalHostsProfileFunction {
 
 # BEGIN RedWindows Set-TerminalHosts
 function Set-TerminalHosts {
-    [CmdletBinding()]
-    param(
-        [string]`$TeamServer,
-        [string]`$RD1,
-        [string]`$RD2,
-        [string]`$RD3,
-        [string]`$Payload,
-        [string]`$FileServer,
-        [string]`$ExfilServer,
-        [switch]`$Interactive,
-        [Alias('h')][switch]`$Help
-    )
     `$scriptPath = '$($scriptPath.Replace("'", "''"))'
     if (-not (Test-Path -LiteralPath `$scriptPath)) {
         Write-Host "Set-TerminalHosts: script not found: `$scriptPath" -ForegroundColor Yellow
         return
     }
-    & `$scriptPath @PSBoundParameters
+    & `$scriptPath @args
 }
 # END RedWindows Set-TerminalHosts
 "@
@@ -138,17 +165,16 @@ function Set-TerminalHosts {
                 New-Item -ItemType Directory -Path $profileDir -Force | Out-Null
             }
 
+            $existing = ''
             if (Test-Path -LiteralPath $profilePath) {
                 $existing = Get-Content -LiteralPath $profilePath -Raw
-                if ($existing -match '(?s)# BEGIN RedWindows Set-TerminalHosts.*?# END RedWindows Set-TerminalHosts') {
-                    $existing = [regex]::Replace($existing, '(?s)# BEGIN RedWindows Set-TerminalHosts.*?# END RedWindows Set-TerminalHosts\r?\n?', '')
-                    Set-Content -LiteralPath $profilePath -Value $existing.TrimEnd() -Encoding UTF8
-                } elseif ($existing -match '(?m)^function Set-TerminalHosts\b') {
-                    # Older wrapper without markers - leave it and append the new marked block.
-                }
+                if ($null -eq $existing) { $existing = '' }
+                $existing = [regex]::Replace($existing, '(?s)# BEGIN RedWindows Set-TerminalHosts.*?# END RedWindows Set-TerminalHosts\r?\n?', '')
+                # Drop the pre-marker wrapper (param list that blocked -Name).
+                $existing = [regex]::Replace($existing, '(?ms)^function Set-TerminalHosts\s*\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}\r?\n?', '')
             }
 
-            Add-Content -LiteralPath $profilePath -Value $funcDef -Encoding UTF8
+            Set-Content -LiteralPath $profilePath -Value (($existing.TrimEnd()) + $funcDef) -Encoding UTF8
             $updated++
         }
 
@@ -269,6 +295,174 @@ function Optimize-VmDisk {
     }
 }
 
+function Get-WindowsTerminalV5Guid {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name,
+        [guid]$Namespace = '2bde4a90-d05f-401c-9492-e40884ead1d8'
+    )
+    $nsBytes = $Namespace.ToByteArray()
+    [Array]::Reverse($nsBytes, 0, 4)
+    [Array]::Reverse($nsBytes, 4, 2)
+    [Array]::Reverse($nsBytes, 6, 2)
+    $sha1 = [System.Security.Cryptography.SHA1]::Create()
+    try {
+        $hash = $sha1.ComputeHash($nsBytes + [System.Text.Encoding]::Unicode.GetBytes($Name))
+    } finally {
+        $sha1.Dispose()
+    }
+    $hash[6] = [byte](($hash[6] -band 0x0F) -bor 0x50)
+    $hash[8] = [byte](($hash[8] -band 0x3F) -bor 0x80)
+    # Slice yields Object[] in Windows PowerShell; [guid] needs a byte[].
+    $guidBytes = [byte[]]$hash[0..15]
+    [Array]::Reverse($guidBytes, 0, 4)
+    [Array]::Reverse($guidBytes, 4, 2)
+    [Array]::Reverse($guidBytes, 6, 2)
+    return [guid]$guidBytes
+}
+
+function Get-WindowsTerminalOwnedProfileNames {
+    @(
+        'Team Server'
+        'RD1'
+        'RD2'
+        'RD3'
+        'Payload'
+        'Kali'
+        'File Server'
+        'Exfil Server'
+        'Command Prompt Admin'
+    )
+}
+
+function Test-WindowsTerminalPlaceholderCommandLine {
+    param([string]$CommandLine)
+    if ([string]::IsNullOrWhiteSpace($CommandLine)) { return $true }
+    return $CommandLine -match '<(TeamServer|RD[123]|Payload|Kali)IP>' -or
+        $CommandLine -match 'domain_of_file_(exfil_)?server\.com'
+}
+
+function Get-WindowsTerminalUbuntuIcon {
+    param([string]$PicturesDir)
+    foreach ($name in @('linux.ico', 'ubuntu.ico', 'ubuntu.png')) {
+        $path = Join-Path $PicturesDir $name
+        if (Test-Path -LiteralPath $path) { return $path }
+    }
+    return (Join-Path $PicturesDir 'linux.ico')
+}
+
+function ConvertTo-WindowsTerminalJson {
+    param($Settings)
+    $jsonOut = $Settings | ConvertTo-Json -Depth 100
+    return ($jsonOut -replace '\\/', '/')
+}
+
+function Update-WindowsTerminalUbuntuProfiles {
+    param(
+        [Parameter(Mandatory)]
+        [object[]]$List,
+        [string]$PicturesDir
+    )
+    $icon = Get-WindowsTerminalUbuntuIcon -PicturesDir $PicturesDir
+    foreach ($p in $List) {
+        $source = [string]$p.source
+        $name = [string]$p.name
+        if ($source -eq 'Windows.Terminal.Wsl' -and $name -match 'Ubuntu') {
+            $p.hidden = $true
+        }
+        if ($source -like 'CanonicalGroupLimited.Ubuntu*') {
+            $p.hidden = $false
+            if ($p.PSObject.Properties['icon']) {
+                $p.icon = $icon
+            } else {
+                $p | Add-Member -NotePropertyName icon -NotePropertyValue $icon
+            }
+        }
+    }
+}
+
+function Merge-WindowsTerminalOwnedProfiles {
+    param(
+        $ExistingSettings,
+        $TemplateSettings,
+        [string]$PicturesDir
+    )
+    $existingList = [System.Collections.Generic.List[object]]::new()
+    foreach ($p in @($ExistingSettings.profiles.list)) {
+        [void]$existingList.Add($p)
+    }
+    $templateList = @($TemplateSettings.profiles.list)
+
+    foreach ($name in (Get-WindowsTerminalOwnedProfileNames)) {
+        $fromTemplate = $templateList | Where-Object { $_.name -eq $name } | Select-Object -First 1
+        if (-not $fromTemplate) { continue }
+        $clone = $fromTemplate | ConvertTo-Json -Depth 20 | ConvertFrom-Json
+        $existing = $existingList | Where-Object { $_.name -eq $name } | Select-Object -First 1
+        if ($existing) {
+            if ($clone.icon) {
+                if ($existing.PSObject.Properties['icon']) {
+                    $existing.icon = $clone.icon
+                } else {
+                    $existing | Add-Member -NotePropertyName icon -NotePropertyValue $clone.icon
+                }
+            }
+            if (Test-WindowsTerminalPlaceholderCommandLine ([string]$existing.commandline)) {
+                $existing.commandline = $clone.commandline
+            }
+        } else {
+            [void]$existingList.Add($clone)
+        }
+    }
+
+    $merged = $existingList.ToArray()
+    Update-WindowsTerminalUbuntuProfiles -List $merged -PicturesDir $PicturesDir
+    $ExistingSettings.profiles.list = $merged
+    return $ExistingSettings
+}
+
+function Get-WindowsTerminalWslProfileJson {
+    # Seed only the auto WSL fragment as hidden. Do not invent Canonical AppX
+    # GUIDs — Terminal assigns those on first launch, and they are not UUID v5
+    # of the package family name (this image uses CanonicalGroupLimited.Ubuntu_*
+    # with guid {51855cb2-8cce-5362-8f54-464b92b32386}, not Ubuntu22.04LTS).
+    $blocks = [System.Collections.Generic.List[string]]::new()
+
+    $ubuntuPkg = Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like 'CanonicalGroupLimited.Ubuntu*' } |
+        Select-Object -First 1
+
+    $distro = $null
+    if (Get-Command Get-WslDistroName -ErrorAction SilentlyContinue) {
+        $distro = Get-WslDistroName
+    }
+    if ($distro) {
+        $wslGuid = Get-WindowsTerminalV5Guid -Name $distro
+        if (-not $ubuntuPkg) {
+            [void]$blocks.Add(@"
+            {
+                "commandline": "wsl.exe -d $distro",
+                "guid": "{58ad8b0c-3ef8-5f4d-87d3-6bf403d3a4f8}",
+                "hidden": false,
+                "icon": "__PICTURES__\\linux.ico",
+                "name": "$distro",
+                "startingDirectory": "~"
+            }
+"@)
+        }
+        [void]$blocks.Add(@"
+            {
+                "guid": "{$wslGuid}",
+                "hidden": true,
+                "name": "$distro",
+                "source": "Windows.Terminal.Wsl"
+            }
+"@)
+    }
+
+    if ($blocks.Count -eq 0) { return '' }
+    return ",`r`n" + ($blocks -join ",`r`n")
+}
+
 function Set-WindowsTerminalConfig {
     Write-Status "[-] [Windows Terminal] copying icons and writing settings.json" 'Cyan'
     try {
@@ -320,10 +514,31 @@ function Set-WindowsTerminalConfig {
         # JSON needs escaped backslashes in string values.
         $sshKeyJson   = $sshKeyPath.Replace('\', '\\')
         $picturesJson = $picturesDir.Replace('\', '\\')
-        $json = Get-Content -LiteralPath $templatePath -Raw -Encoding UTF8
-        $json = $json.Replace('__SSH_KEY__', $sshKeyJson).Replace('__PICTURES__', $picturesJson)
+        $templateJson = Get-Content -LiteralPath $templatePath -Raw -Encoding UTF8
+        $templateJson = $templateJson.Replace('__SSH_KEY__', $sshKeyJson).Replace('__PICTURES__', $picturesJson)
 
         $settingsPath = Join-Path $localState 'settings.json'
+        $existing = $null
+        if (Test-Path -LiteralPath $settingsPath) {
+            try {
+                $existing = Get-Content -LiteralPath $settingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            } catch {
+                Write-Status "[!] [Windows Terminal] existing settings.json not parseable - replacing" 'Yellow'
+            }
+        }
+
+        if ($existing) {
+            $parseJson = $templateJson.Replace('__WSL_PROFILES__', '')
+            $template = $parseJson | ConvertFrom-Json
+            $merged = Merge-WindowsTerminalOwnedProfiles -ExistingSettings $existing -TemplateSettings $template -PicturesDir $picturesDir
+            $json = ConvertTo-WindowsTerminalJson -Settings $merged
+            $backup = "$settingsPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+            Copy-Item -LiteralPath $settingsPath -Destination $backup -Force
+            Write-Status "[+] [Windows Terminal] merged SSH profiles into existing settings (backup $backup)" 'Green'
+        } else {
+            $json = $templateJson.Replace('__WSL_PROFILES__', (Get-WindowsTerminalWslProfileJson))
+        }
+
         Set-Content -LiteralPath $settingsPath -Value $json -Encoding UTF8 -Force
         Write-Status "[+] [Windows Terminal] wrote $settingsPath" 'Green'
 
@@ -341,11 +556,121 @@ function Set-WindowsTerminalConfig {
             Write-Status "[+] [Windows Terminal] helper -> $hostsDst" 'Green'
         }
 
+        if (Test-Path -LiteralPath $settingsPath) {
+            $live = Get-Content -LiteralPath $settingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($live.profiles -and $live.profiles.list) {
+                $liveList = @($live.profiles.list)
+                Update-WindowsTerminalUbuntuProfiles -List $liveList -PicturesDir $picturesDir
+                $live.profiles.list = $liveList
+                Set-Content -LiteralPath $settingsPath -Value (ConvertTo-WindowsTerminalJson $live) -Encoding UTF8 -Force
+            }
+        }
+
         Add-Result -Name 'Windows Terminal' -Status Installed -Detail $settingsPath
         return $true
     } catch {
         Write-Status "[!] [Windows Terminal] failed: $($_.Exception.Message)" 'Yellow'
         Add-Result -Name 'Windows Terminal' -Status Skipped -Detail $_.Exception.Message
+        return $false
+    }
+}
+
+function Set-TaskbarPins {
+    # Win10: pin list is a layout XML. Explorer's pintotaskbar verb is gone.
+    Write-Status "[-] [Taskbar] pinning VS Code, File Explorer" 'Cyan'
+    try {
+        $user = $script:AttackerUsername
+        if (-not $user) { $user = 'attacker' }
+        $userHome = Join-Path 'C:\Users' $user
+        $local = Join-Path $userHome 'AppData\Local'
+        $roaming = Join-Path $userHome 'AppData\Roaming'
+        $pinDir = Join-Path $roaming 'Microsoft\Windows\Start Menu\Programs'
+
+        $codeCmd = Get-Command code.cmd -ErrorAction SilentlyContinue
+        $codeFromCmd = $null
+        if ($codeCmd) {
+            $maybe = Join-Path (Split-Path -Parent $codeCmd.Source) '..\Code.exe'
+            if (Test-Path -LiteralPath $maybe) {
+                $codeFromCmd = [System.IO.Path]::GetFullPath($maybe)
+            }
+        }
+
+        $desktopTargets = [ordered]@{
+            'Visual Studio Code' = @(
+                (Join-Path $local 'Programs\Microsoft VS Code\Code.exe'),
+                'C:\Program Files\Microsoft VS Code\Code.exe',
+                $codeFromCmd
+            )
+            'File Explorer'      = @(
+                (Join-Path $env:WINDIR 'explorer.exe')
+            )
+        }
+
+        Remove-Item -LiteralPath (Join-Path $pinDir 'Windows Terminal.lnk') -Force -ErrorAction SilentlyContinue
+        $pinnedWt = Join-Path $roaming 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Windows Terminal.lnk'
+        Remove-Item -LiteralPath $pinnedWt -Force -ErrorAction SilentlyContinue
+
+        $pinXmlLines = [System.Collections.Generic.List[string]]::new()
+        $names = [System.Collections.Generic.List[string]]::new()
+        $wshell = New-Object -ComObject WScript.Shell
+        if (-not (Test-Path -LiteralPath $pinDir)) {
+            New-Item -ItemType Directory -Path $pinDir -Force | Out-Null
+        }
+
+        foreach ($name in $desktopTargets.Keys) {
+            $exe = $desktopTargets[$name] | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+            if (-not $exe) {
+                Write-Status "[!] [Taskbar] $name not found - skip" 'Yellow'
+                continue
+            }
+            $lnkPath = Join-Path $pinDir "$name.lnk"
+            $lnk = $wshell.CreateShortcut($lnkPath)
+            $lnk.TargetPath = $exe
+            $lnk.IconLocation = "$exe,0"
+            $parent = Split-Path -Parent $exe
+            if ($parent) { $lnk.WorkingDirectory = $parent }
+            $lnk.Save()
+            [void]$pinXmlLines.Add("        <taskbar:DesktopApp DesktopApplicationLinkPath=`"$lnkPath`"/>")
+            [void]$names.Add($name)
+        }
+        if ($pinXmlLines.Count -eq 0) { throw 'no pin targets found' }
+
+        $pinXml = $pinXmlLines -join "`r`n"
+        $xml = @"
+<?xml version="1.0" encoding="utf-8"?>
+<LayoutModificationTemplate xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification" xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout" xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout" xmlns:taskbar="http://schemas.microsoft.com/Start/2014/TaskbarLayout" Version="1">
+  <CustomTaskbarLayoutCollection PinListPlacement="Replace">
+    <defaultlayout:TaskbarLayout>
+      <taskbar:TaskbarPinList>
+$pinXml
+      </taskbar:TaskbarPinList>
+    </defaultlayout:TaskbarLayout>
+  </CustomTaskbarLayoutCollection>
+</LayoutModificationTemplate>
+"@
+
+        $shellDir = Join-Path $local 'Microsoft\Windows\Shell'
+        New-Item -ItemType Directory -Path $shellDir -Force | Out-Null
+        $layoutPath = Join-Path $shellDir 'LayoutModification.xml'
+        $utf8 = New-Object System.Text.UTF8Encoding $false
+        [System.IO.File]::WriteAllText($layoutPath, $xml.Trim() + "`r`n", $utf8)
+
+        Remove-Item -LiteralPath (Join-Path $shellDir 'DefaultLayouts.xml') -Force -ErrorAction SilentlyContinue
+        Remove-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband' -Recurse -Force -ErrorAction SilentlyContinue
+
+        Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 1
+        if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) {
+            Start-Process explorer.exe
+        }
+
+        $detail = $names -join ', '
+        Write-Status "[+] [Taskbar] pinned $detail" 'Green'
+        Add-Result -Name 'Taskbar' -Status Installed -Detail $detail
+        return $true
+    } catch {
+        Write-Status "[!] [Taskbar] failed: $($_.Exception.Message)" 'Yellow'
+        Add-Result -Name 'Taskbar' -Status Skipped -Detail $_.Exception.Message
         return $false
     }
 }

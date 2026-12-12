@@ -120,6 +120,17 @@
           "id": "Gitleaks.Gitleaks"
         }
       ]
+    },     
+        {
+      "name": "Liebreoffice",
+      "category": "core",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "winget",
+          "id": "TheDocumentFoundation.LibreOffice"
+        }
+      ]
     },
     {
       "name": "vscode",
@@ -290,6 +301,17 @@
       ]
     },
     {
+      "name": "EDRChoker",
+      "category": "sharp",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "native",
+          "repo": "TwoSevenOneT/EDRChoker"
+        }
+      ]
+    },
+    {
       "name": "Rubeus",
       "category": "sharp",
       "enabled": true,
@@ -322,6 +344,39 @@
         {
           "type": "clone",
           "repo": "PowerShellMafia/PowerSploit"
+        }
+      ]
+    },
+        {
+      "name": "Lucky-Spark",
+      "category": "clone",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "Schich/Lucky-Spark"
+        }
+      ]
+    },
+    {
+      "name": "reflectra",
+      "category": "clone",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "k1ng0fn0th1ng/reflectra"
+        }
+      ]
+    },
+    {
+      "name": "DNSCAT",
+      "category": "clone",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "iagox86/dnscat2"
         }
       ]
     },
@@ -439,6 +494,18 @@
         {
           "type": "clone",
           "repo": "ScriptIdiot/BOF-patchit",
+          "destRoot": "BOF"
+        }
+      ]
+    },
+    {
+      "name": "bofhound",
+      "category": "bof",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "coffeegist/bofhound",
           "destRoot": "BOF"
         }
       ]
@@ -582,6 +649,18 @@
       ]
     },
     {
+      "name": "nanodump",
+      "category": "bof",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "fortra/nanodump",
+          "destRoot": "BOF"
+        }
+      ]
+    },
+    {
       "name": "nanorobeus",
       "category": "bof",
       "enabled": true,
@@ -628,6 +707,18 @@
           "repo": "VoldeSec/PatchlessInlineExecute-Assembly",
           "destRoot": "BOF",
           "buildScript": "src\\compile.bat"
+        }
+      ]
+    },
+    {
+      "name": "PersisTask-BOF",
+      "category": "bof",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "bofMake",
+          "repo": "nickzer0/PersisTask-BOF",
+          "destRoot": "BOF"
         }
       ]
     },
@@ -681,6 +772,30 @@
       ]
     },
     {
+      "name": "smbtakeover",
+      "category": "bof",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "zyn3rgy/smbtakeover",
+          "destRoot": "BOF"
+        }
+      ]
+    },
+    {
+      "name": "svcmodprivesc-BOF",
+      "category": "bof",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "0xGunrunner/svcmodprivesc-BOF",
+          "destRoot": "BOF"
+        }
+      ]
+    },
+    {
       "name": "secinject",
       "category": "bof",
       "enabled": true,
@@ -714,6 +829,19 @@
           "type": "bofMake",
           "repo": "iilegacyyii/ThreadlessInject-BOF",
           "destRoot": "BOF"
+        }
+      ]
+    },
+    {
+      "name": "TimeStomp_bof",
+      "category": "bof",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "bofMake",
+          "repo": "RobotOperator/TimeStomp_bof",
+          "destRoot": "BOF",
+          "makeDir": "src"
         }
       ]
     },
@@ -898,6 +1026,52 @@
       ]
     },
     {
+      "name": "SharpMove",
+      "category": "sharp",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "dotnet",
+          "repo": "0xthirteen/SharpMove",
+          "destRoot": "SharpTools",
+          "slnPath": "SharpMove\\SharpMove.sln"
+        }
+      ]
+    },
+    {
+      "name": "MoveKit",
+      "category": "clone",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "0xthirteen/MoveKit"
+        }
+      ]
+    },
+    {
+      "name": "StayKit",
+      "category": "clone",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "0xthirteen/StayKit"
+        }
+      ]
+    },
+    {
+      "name": "PowerView3-Aggressor",
+      "category": "clone",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "0xthirteen/PowerView3-Aggressor"
+        }
+      ]
+    },
+    {
       "name": "SharpRDP",
       "category": "sharp",
       "enabled": true,
@@ -931,6 +1105,19 @@
           "type": "dotnet",
           "repo": "G0ldenGunSec/SharpSecDump",
           "destRoot": "SharpTools"
+        }
+      ]
+    },
+    {
+      "name": "SharpStay",
+      "category": "sharp",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "dotnet",
+          "repo": "0xthirteen/SharpStay",
+          "destRoot": "SharpTools",
+          "slnPath": "SharpStay\\SharpStay.sln"
         }
       ]
     },
@@ -1027,6 +1214,19 @@
           "type": "dotnet",
           "repo": "tyranid/DotNetToJScript",
           "destRoot": "SharpTools"
+        }
+      ]
+    },
+    {
+      "name": "FileWriter",
+      "category": "sharp",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "dotnet",
+          "repo": "0xthirteen/FileWriter",
+          "destRoot": "SharpTools",
+          "slnPath": "FileWrite\\FileWrite.sln"
         }
       ]
     },
@@ -1258,6 +1458,19 @@
       ]
     },
     {
+      "name": "RemotePotato0",
+      "category": "potato",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "native",
+          "repo": "antonioCoco/RemotePotato0",
+          "slnPath": "RemotePotato0.sln",
+          "destRoot": "Potato"
+        }
+      ]
+    },
+    {
       "name": "SweetPotato",
       "category": "potato",
       "enabled": true,
@@ -1408,6 +1621,18 @@
           "type": "native",
           "repo": "praetorian-inc/PortBender",
           "slnPath": "src\\PortBender\\PortBender.sln"
+        }
+      ]
+    },
+    {
+      "name": "BTR_CLI",
+      "category": "native",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "native",
+          "repo": "Dump-GUY/BTR_CLI",
+          "slnPath": "BTR_CLI\\BTR_CLI.vcxproj"
         }
       ]
     },
@@ -1580,6 +1805,18 @@
       ]
     },
     {
+      "name": "YoinkLighter",
+      "category": "misc",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "go",
+          "repo": "orthrus1775/YoinkLighter",
+          "source": "YoinkLighter.go"
+        }
+      ]
+    },
+    {
       "name": "GoBuster",
       "category": "misc",
       "enabled": true,
@@ -1713,13 +1950,15 @@
     },
     {
       "name": "RustHound-CE",
-      "category": "rust",
+      "category": "misc",
       "enabled": true,
       "tiers": [
         {
-          "type": "rust",
+          "type": "release",
           "repo": "g0h4n/RustHound-CE",
-          "target": "x86_64-pc-windows-gnu"
+          "assetPattern": "rusthound-ce-Windows-msvc-x86_64.zip",
+          "tag": "v2.5.7",
+          "extractZip": true
         }
       ]
     },
@@ -1743,6 +1982,40 @@
         {
           "type": "clone",
           "repo": "mgeeky/Stracciatella"
+        }
+      ]
+    },
+    {
+      "name": "PixelCode-Attack",
+      "category": "misc",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "S3N4T0R-0X0/PixelCode-Attack"
+        }
+      ]
+    },
+        {
+      "name": "DFMI",
+      "category": "misc",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "ccelikanil/DFMI"
+        }
+      ]
+    },
+    {
+      "name": "PackMyPayload",
+      "category": "misc",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "mgeeky/PackMyPayload",
+          "pipRequirements": true
         }
       ]
     },
@@ -1780,6 +2053,18 @@
         {
           "type": "clone",
           "repo": "https://git.churchofmalware.org/Nightmare_Eclipse/ShieldBreak.git",
+          "destRoot": "NightmareEclipse"
+        }
+      ]
+    },
+    {
+      "name": "ShieldCrash",
+      "category": "misc",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "clone",
+          "repo": "https://github.com/MSNightmare/ShieldCrash.git",
           "destRoot": "NightmareEclipse"
         }
       ]
@@ -1882,6 +2167,19 @@
       ]
     },
     {
+      "name": "DumpGuard",
+      "category": "sharp",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "native",
+          "repo": "bytewreck/DumpGuard",
+          "slnPath": "DumpGuard.sln",
+          "destRoot": "SharpTools"
+        }
+      ]
+    },
+    {
       "name": "RegPwnBOF",
       "category": "bof",
       "enabled": true,
@@ -1890,6 +2188,43 @@
           "type": "clone",
           "repo": "Flangvik/RegPwnBOF",
           "destRoot": "BOF"
+        }
+      ]
+    },
+    {
+      "name": "ResourceHacker",
+      "category": "misc",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "remoteFile",
+          "url": "https://www.angusj.com/resourcehacker/resource_hacker.zip",
+          "destination": "{DlRoot}\\resource_hacker.zip",
+          "extractZip": true,
+          "extractTo": "{ToolsRoot}"
+        }
+      ]
+    },
+    {
+      "name": "Ghidra",
+      "category": "misc",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "multi",
+          "steps": [
+            {
+              "type": "winget",
+              "id": "EclipseAdoptium.Temurin.21.JDK"
+            },
+            {
+              "type": "remoteFile",
+              "url": "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.1.3_build/ghidra_12.1.3_PUBLIC_20260817.zip",
+              "destination": "{DlRoot}\\ghidra_12.1.3_PUBLIC_20260817.zip",
+              "extractZip": true,
+              "extractTo": "{ToolsRoot}\\Ghidra"
+            }
+          ]
         }
       ]
     },
@@ -1926,6 +2261,18 @@
           "type": "remoteFile",
           "url": "https://secure.eicar.org/eicar_com2.zip",
           "destination": "{ToolsRoot}\\eicar_com-2.zip"
+        }
+      ]
+    },
+    {
+      "name": "Proxifier",
+      "category": "misc",
+      "enabled": true,
+      "tiers": [
+        {
+          "type": "remoteFile",
+          "url": "https://www.proxifier.com/download/ProxifierSetup.exe",
+          "destination": "{ToolsRoot}\\ProxifierSetup.exe"
         }
       ]
     },

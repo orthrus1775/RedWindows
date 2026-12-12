@@ -124,6 +124,7 @@ function ConvertTo-PackageTier {
         'go' {
             $repo = [string]$TierSpec.repo
             $destRoot = Resolve-PackageDestRoot $TierSpec.destRoot
+            $source = [string]$TierSpec.source
             $envMap = $null
             if ($TierSpec.env) {
                 $envMap = @{}
@@ -134,6 +135,7 @@ function ConvertTo-PackageTier {
             return {
                 $params = @{ Name = $PackageName; Repo = $repo; DestRoot = $destRoot }
                 if ($envMap) { $params.Env = $envMap }
+                if ($source) { $params.Source = $source }
                 Install-FromSourceGo @params
             }.GetNewClosure()
         }
@@ -174,8 +176,27 @@ function ConvertTo-PackageTier {
         }
         'remoteFile' {
             $url = [string]$TierSpec.url
-            $destination = ([string]$TierSpec.destination).Replace('{ToolsRoot}', $script:ToolsRoot)
-            return { Get-RemoteFile -Url $url -Destination $destination }.GetNewClosure()
+            $destination = ([string]$TierSpec.destination).
+                Replace('{ToolsRoot}', $script:ToolsRoot).
+                Replace('{DlRoot}', $script:DlRoot)
+            $extractZip = [bool]$TierSpec.extractZip
+            $extractTo = if ($TierSpec.extractTo) {
+                ([string]$TierSpec.extractTo).
+                    Replace('{ToolsRoot}', $script:ToolsRoot).
+                    Replace('{DlRoot}', $script:DlRoot)
+            } elseif ($extractZip) {
+                Join-Path $script:ToolsRoot $PackageName
+            } else {
+                $null
+            }
+            return {
+                $params = @{ Url = $url; Destination = $destination }
+                if ($extractZip) {
+                    $params.ExtractZip = $true
+                    if ($extractTo) { $params.ExtractTo = $extractTo }
+                }
+                Get-RemoteFile @params
+            }.GetNewClosure()
         }
         'function' {
             $fnName = [string]$TierSpec.name
@@ -222,4 +243,23 @@ function Get-PackageTable {
         }
     }
     return $result
+}
+
+function Get-WslPackageList {
+    $catalogPath = Join-Path $script:RedWindowsRoot 'wsl_packages.json'
+    if (-not (Test-Path -LiteralPath $catalogPath)) {
+        $catalogPath = Join-Path $script:ToolsRoot 'wsl_packages.json'
+    }
+    if (-not (Test-Path -LiteralPath $catalogPath)) {
+        throw "wsl_packages.json not found (looked under RedWindowsRoot and ToolsRoot)"
+    }
+
+    $catalog = Get-Content -LiteralPath $catalogPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $names = @()
+    foreach ($pkg in @($catalog.packages)) {
+        if ($pkg.enabled -eq $false) { continue }
+        $name = if ($pkg.name) { [string]$pkg.name } else { [string]$pkg }
+        if ($name) { $names += $name }
+    }
+    return $names
 }

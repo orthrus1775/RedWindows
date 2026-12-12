@@ -30,7 +30,7 @@ Write-Host "[RedWindows] starting from $PSCommandPath" -ForegroundColor Cyan
 # =============================================================================
 
 # TEMPORARY: pause for Enter before each stage reboot. Set $false for unattended runs.
-$script:EnableStageBreakpoints = $false
+$script:EnableStageBreakpoints = $true
 
 $script:AttackerUsername    = 'attacker'
 $script:AttackerPassword    = 'GoCyber2026!!'
@@ -100,6 +100,7 @@ function Initialize-Environment {
     Write-Status "[+] Tools root: $script:ToolsRoot" 'Green'
     Write-Status "[+] Transcript: $script:TranscriptFile" 'Green'
     Write-Status "[+] Results log: $script:ResultsCsv" 'Green'
+    Set-UsCentralTimeZone
     Enable-NumLock
 }
 
@@ -119,8 +120,10 @@ function Invoke-Stage1 {
         Install-SshServer
         Set-HighPerformancePowerPlan
         New-RangeAdminUser
+        Set-PasswordNeverExpires
 
         Install-Winget
+        Install-Wsl
 
         Complete-Stage -NextStage 2
     } catch {
@@ -137,6 +140,7 @@ function Invoke-Stage2 {
 
     try {
         Disable-WindowsDefender
+        $null = Complete-Wsl
 
         # Git needs a fresh session for PATH; keep it out of Install-AllPackages.
         $null = Install-WingetPackage 'Git'       'Git.Git'
@@ -166,6 +170,7 @@ function Invoke-Stage3 {
         $null = Install-WingetPackage 'NuGet' 'Microsoft.NuGet'
         $null = Install-WingetPackage 'Visual Studio 2022 Community' 'Microsoft.VisualStudio.2022.Community'
         Install-Pipx
+        Install-RustToolChain
 
         Complete-Stage -NextStage 4
     } catch {
@@ -190,8 +195,12 @@ function Invoke-Stage4 {
     Install-NimPackages
 
     Install-AllPackages
+    Install-CrystalKit
+    Install-Reflectra
+    Install-FaceDancerOffline
     Install-ConfuseEx
     Install-Client
+    New-CombinedBofCna
     Set-QuickAccess
     Set-QuickAccess -Path $script:PayloadRoot
     Set-Background
@@ -205,8 +214,10 @@ function Invoke-Stage5 {
 
     Install-WindowsUpdates
     New-SshKeyPair
+    Install-SshConfig
     Set-SshCopyIdFunction
     Set-WindowsTerminalConfig
+    Set-TaskbarPins
     Set-TerminalHostsProfileFunction
     Set-Rebuild
     Clear-EventLogs

@@ -19,7 +19,9 @@ function Save-SelfCopy {
     $persistentScript = Join-Path $script:ToolsRoot 'RedWindows.ps1'
     $persistentLib = Join-Path $script:ToolsRoot 'lib'
     $persistentPackages = Join-Path $script:ToolsRoot 'packages.json'
+    $persistentWslPackages = Join-Path $script:ToolsRoot 'wsl_packages.json'
     $persistentTerminalHosts = Join-Path $script:ToolsRoot 'Set-TerminalHosts.ps1'
+    $persistentVault = Join-Path $script:ToolsRoot 'vault.enc'
 
     # Use RedWindowsRoot (set when the entry script loaded), not $PSCommandPath —
     # inside dotsourced lib\*.ps1, $PSCommandPath can point at lib\Staging.ps1 and
@@ -32,7 +34,9 @@ function Save-SelfCopy {
     $scriptSource = Join-Path $repoRoot 'RedWindows.ps1'
     $libSource = Join-Path $repoRoot 'lib'
     $packagesSource = Join-Path $repoRoot 'packages.json'
+    $wslPackagesSource = Join-Path $repoRoot 'wsl_packages.json'
     $terminalHostsSource = Join-Path $repoRoot 'Set-TerminalHosts.ps1'
+    $vaultSource = Join-Path $repoRoot 'vault.enc'
 
     # Already running from C:\Tools (post-reboot stages): source == destination.
     # Do not Remove-Item lib and then Copy-Item onto itself — that deletes the tree.
@@ -66,11 +70,19 @@ function Save-SelfCopy {
     }
     Copy-Item -Path $packagesSource -Destination $persistentPackages -Force
 
+    if (Test-Path -LiteralPath $wslPackagesSource) {
+        Copy-Item -Path $wslPackagesSource -Destination $persistentWslPackages -Force
+    }
+
     if (Test-Path -LiteralPath $terminalHostsSource) {
         Copy-Item -Path $terminalHostsSource -Destination $persistentTerminalHosts -Force
     }
 
-    Write-Status "[+] [Self-copy] $persistentScript + lib\ + packages.json (+ Set-TerminalHosts.ps1)" 'Green'
+    if (Test-Path -LiteralPath $vaultSource) {
+        Copy-Item -Path $vaultSource -Destination $persistentVault -Force
+    }
+
+    Write-Status "[+] [Self-copy] $persistentScript + lib\ + packages.json (+ wsl_packages.json / Set-TerminalHosts.ps1 / vault.enc if present)" 'Green'
     return $persistentScript
 }
 
@@ -120,14 +132,45 @@ function Wait-ForStageBreakpoint {
     }
 }
 
+function Remove-DesktopRedWindowsFolder {
+    $desktopCopy = Join-Path "C:\Users\$($script:AttackerUsername)" 'Desktop\RedWindows'
+    if (-not (Test-Path -LiteralPath $desktopCopy)) {
+        Write-Status "[+] [Desktop RedWindows] $desktopCopy not present - skip" 'DarkGray'
+        return
+    }
+
+    # Stage continuation should already be running from C:\Tools; never delete our live tree.
+    $liveRoot = $null
+    if ($script:RedWindowsRoot) {
+        $liveRoot = [System.IO.Path]::GetFullPath($script:RedWindowsRoot).TrimEnd('\')
+    }
+    $targetRoot = [System.IO.Path]::GetFullPath($desktopCopy).TrimEnd('\')
+    if ($liveRoot -and ($liveRoot -eq $targetRoot -or $liveRoot.StartsWith($targetRoot + '\', [System.StringComparison]::OrdinalIgnoreCase))) {
+        Write-Status "[!] [Desktop RedWindows] still running from $liveRoot - skip delete" 'Yellow'
+        return
+    }
+
+    Write-Status "[-] [Desktop RedWindows] removing $desktopCopy" 'Cyan'
+    try {
+        Remove-Item -LiteralPath $desktopCopy -Recurse -Force -ErrorAction Stop
+        Write-Status "[+] [Desktop RedWindows] removed" 'Green'
+        Add-Result -Name 'Desktop RedWindows' -Status Installed -Detail "removed $desktopCopy"
+    } catch {
+        Write-Status "[!] [Desktop RedWindows] remove failed: $($_.Exception.Message)" 'Yellow'
+        Add-Result -Name 'Desktop RedWindows' -Status Skipped -Detail $_.Exception.Message
+    }
+}
+
 function Complete-Installation {
     Unregister-ContinuationTask
     Disable-AutoLogin
     Remove-LocalSupportUser
     Show-Summary
-    Start-Sleep -Seconds 300
+    Remove-DesktopRedWindowsFolder
+    Start-Sleep -Seconds 30
     Write-Status "`n=== Installation complete - final restart ===" 'Magenta'
     Wait-ForStageBreakpoint
+    Write-Status "`n=== Restarting in 5 minutes ===" 'Magenta'
     Start-Sleep -Seconds 300
     Restart-Computer -Force
 }

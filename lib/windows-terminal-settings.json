@@ -38,7 +38,7 @@
                 "source": "Windows.Terminal.VisualStudio"
             },
             {
-                "commandline": "ssh -i __SSH_KEY__ attacker@<Team Server IP>",
+                "commandline": "ssh -i __SSH_KEY__ attacker@<TeamServerIP>",
                 "guid": "{f9fe7517-78e6-4e16-9ad8-a5da5c55fcf7}",
                 "hidden": false,
                 "icon": "__PICTURES__\\server.png",
@@ -50,7 +50,7 @@
                 "antialiasingMode": "grayscale",
                 "closeOnExit": "automatic",
                 "colorScheme": "Campbell",
-                "commandline": "ssh -i __SSH_KEY__ attacker@<RD1 IP>",
+                "commandline": "ssh -i __SSH_KEY__ attacker@<RD1IP>",
                 "cursorShape": "bar",
                 "elevate": false,
                 "font":
@@ -73,7 +73,7 @@
                 "antialiasingMode": "grayscale",
                 "closeOnExit": "automatic",
                 "colorScheme": "Campbell",
-                "commandline": "ssh -i __SSH_KEY__ attacker@<RD2 IP>",
+                "commandline": "ssh -i __SSH_KEY__ attacker@<RD2IP>",
                 "cursorShape": "bar",
                 "elevate": false,
                 "font":
@@ -96,7 +96,7 @@
                 "antialiasingMode": "grayscale",
                 "closeOnExit": "automatic",
                 "colorScheme": "Campbell",
-                "commandline": "ssh -i __SSH_KEY__ attacker@<RD3 IP>",
+                "commandline": "ssh -i __SSH_KEY__ attacker@<RD3IP>",
                 "cursorShape": "bar",
                 "elevate": false,
                 "font":
@@ -119,7 +119,7 @@
                 "antialiasingMode": "grayscale",
                 "closeOnExit": "automatic",
                 "colorScheme": "Campbell",
-                "commandline": "ssh -i __SSH_KEY__ attacker@<Payload IP>",
+                "commandline": "ssh -i __SSH_KEY__ attacker@<PayloadIP>",
                 "cursorShape": "bar",
                 "elevate": false,
                 "font":
@@ -132,6 +132,29 @@
                 "historySize": 9001,
                 "icon": "__PICTURES__\\skull.png",
                 "name": "Payload",
+                "padding": "8, 8, 8, 8",
+                "snapOnInput": true,
+                "startingDirectory": "%USERPROFILE%",
+                "useAcrylic": false
+            },
+            {
+                "altGrAliasing": true,
+                "antialiasingMode": "grayscale",
+                "closeOnExit": "automatic",
+                "colorScheme": "Campbell",
+                "commandline": "ssh -i __SSH_KEY__ attacker@<KaliIP>",
+                "cursorShape": "bar",
+                "elevate": false,
+                "font":
+                {
+                    "face": "Cascadia Mono",
+                    "size": 12
+                },
+                "guid": "{1ef26d6d-0463-9d8a-d688-a26a34e97bfb}",
+                "hidden": false,
+                "historySize": 9001,
+                "icon": "__PICTURES__\\icons8-kali-linux-400.ico",
+                "name": "Kali",
                 "padding": "8, 8, 8, 8",
                 "snapOnInput": true,
                 "startingDirectory": "%USERPROFILE%",
@@ -245,7 +268,7 @@
                 "hidden": false,
                 "name": "Git Bash",
                 "source": "Git"
-            }
+            }__WSL_PROFILES__
         ]
     },
     "schemes": [],
