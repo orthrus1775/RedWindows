@@ -597,9 +597,11 @@ function Set-WindowsTerminalConfig {
 }
 
 function Set-TaskbarPins {
-    # Win10: pin list is a layout XML. Explorer's pintotaskbar verb is gone.
+    # Win10: LayoutModification.xml. Win11: TaskBar folder method (.lnk copy).
     Write-Status "[-] [Taskbar] pinning VS Code, File Explorer" 'Cyan'
     try {
+        $osBuild = [System.Environment]::OSVersion.Version.Build
+        $isWin11 = $osBuild -ge 22000
         $user = $script:AttackerUsername
         if (-not $user) { $user = 'attacker' }
         $userHome = Join-Path 'C:\Users' $user
@@ -656,8 +658,17 @@ function Set-TaskbarPins {
         }
         if ($pinXmlLines.Count -eq 0) { throw 'no pin targets found' }
 
-        $pinXml = $pinXmlLines -join "`r`n"
-        $xml = @"
+        if ($isWin11) {
+            $taskbarDir = Join-Path $roaming 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'
+            if (-not (Test-Path -LiteralPath $taskbarDir)) {
+                New-Item -ItemType Directory -Path $taskbarDir -Force | Out-Null
+            }
+            foreach ($name in $names) {
+                Copy-Item -LiteralPath (Join-Path $pinDir "$name.lnk") -Destination (Join-Path $taskbarDir "$name.lnk") -Force
+            }
+        } else {
+            $pinXml = $pinXmlLines -join "`r`n"
+            $xml = @"
 <?xml version="1.0" encoding="utf-8"?>
 <LayoutModificationTemplate xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification" xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout" xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout" xmlns:taskbar="http://schemas.microsoft.com/Start/2014/TaskbarLayout" Version="1">
   <CustomTaskbarLayoutCollection PinListPlacement="Replace">
@@ -669,14 +680,15 @@ $pinXml
   </CustomTaskbarLayoutCollection>
 </LayoutModificationTemplate>
 "@
+            $shellDir = Join-Path $local 'Microsoft\Windows\Shell'
+            New-Item -ItemType Directory -Path $shellDir -Force | Out-Null
+            $layoutPath = Join-Path $shellDir 'LayoutModification.xml'
+            $utf8 = New-Object System.Text.UTF8Encoding $false
+            [System.IO.File]::WriteAllText($layoutPath, $xml.Trim() + "`r`n", $utf8)
 
-        $shellDir = Join-Path $local 'Microsoft\Windows\Shell'
-        New-Item -ItemType Directory -Path $shellDir -Force | Out-Null
-        $layoutPath = Join-Path $shellDir 'LayoutModification.xml'
-        $utf8 = New-Object System.Text.UTF8Encoding $false
-        [System.IO.File]::WriteAllText($layoutPath, $xml.Trim() + "`r`n", $utf8)
+            Remove-Item -LiteralPath (Join-Path $shellDir 'DefaultLayouts.xml') -Force -ErrorAction SilentlyContinue
+        }
 
-        Remove-Item -LiteralPath (Join-Path $shellDir 'DefaultLayouts.xml') -Force -ErrorAction SilentlyContinue
         Remove-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband' -Recurse -Force -ErrorAction SilentlyContinue
 
         Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue

@@ -755,8 +755,20 @@ function Get-WslUbuntuAppxPath {
 }
 
 function Install-WslKernelMsi {
-    # Proven on this image: curl the kernel MSI and msiexec it. Do not call
-    # `wsl --update` — after reboot the flag exists and talks to the Store forever.
+    # Win11 ships WSL inbox — the legacy kernel MSI conflicts and exits 1603.
+    # On Win11 use `wsl --update` instead. On Win10 curl + msiexec the kernel MSI
+    # (do not call `wsl --update` on Win10 — it talks to the Store after reboot).
+    $isWin11 = [System.Environment]::OSVersion.Version.Build -ge 22000
+    if ($isWin11) {
+        Write-Status "[-] [WSL] Windows 11 inbox WSL detected - running wsl --update" 'Cyan'
+        $wsl = Get-WslExePath
+        if (-not $wsl) { Write-Status "[!] [WSL] wsl.exe not found for --update" 'Yellow'; return $false }
+        $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try { & $wsl --update 2>&1 | Out-Host } finally { $ErrorActionPreference = $prev }
+        Write-Status "[+] [WSL] wsl --update complete" 'Green'
+        return $true
+    }
+
     $msiUrl = 'https://wslstorestorage.blob.core.windows.net/wslblob/wsl_update_x64.msi'
     $msi = Join-Path $script:DlRoot 'wsl_update_x64.msi'
     try {
@@ -884,10 +896,10 @@ function Invoke-WslRoot {
 }
 
 function Complete-Wsl {
-    # After Stage 1 reboot: kernel MSI, default v2, Appx + install --root, attacker, apt.
+    # After Stage 1 reboot: kernel update, default v2, Appx + install --root, attacker, apt.
     # Do not gate on `wsl --help` — WindowsApps stub / UTF-16 help looks like the inbox
     # stub forever and a reboot does not change that.
-    Write-Status "[-] [WSL] finishing install via kernel MSI + Appx + install --root" 'Cyan'
+    Write-Status "[-] [WSL] finishing install via kernel update + Appx + install --root" 'Cyan'
     try {
         $env:WSL_UTF8 = '1'
         $wsl = Get-WslExePath

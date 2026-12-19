@@ -12,7 +12,7 @@ function Install-WingetPackage {
 
     Write-Status "[-] [$Name] winget install $Id" 'Cyan'
 
-    $existing = winget list --id $Id --accept-source-agreements 2>$null
+    $existing = winget list --id $Id --source winget --accept-source-agreements 2>$null
     if ($LASTEXITCODE -eq 0 -and $existing -match [regex]::Escape($Id)) {
         Write-Status "[+] [$Name] already installed" 'DarkGray'
         Add-Result -Name $Name -Status Installed -Detail 'already present'
@@ -20,7 +20,9 @@ function Install-WingetPackage {
     }
 
     # Pipe to Out-Host so winget stdout isn't part of the return value (always-truthy).
-    winget install --id $Id -e --accept-source-agreements --accept-package-agreements | Out-Host
+    # --source winget prevents the "multiple sources" ambiguity error when a package
+    # is listed in both the winget source and the Microsoft Store.
+    winget install --id $Id -e --source winget --accept-source-agreements --accept-package-agreements | Out-Host
     if ($LASTEXITCODE -eq 0) {
         Write-Status "[+] [$Name] installed via winget" 'Green'
         Add-Result -Name $Name -Status Installed -Detail "winget:$Id"
