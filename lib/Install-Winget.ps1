@@ -3,7 +3,7 @@ function Install-WingetPackage {
         [string]$Name,
         [string]$Id,
         [ValidateSet('user','machine')]
-        [string]$Scope
+        [string]$Scope = 'machine'
     )
 
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
