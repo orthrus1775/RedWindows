@@ -2,7 +2,7 @@ function Install-WingetPackage {
     param(
         [string]$Name,
         [string]$Id,
-        [ValidateSet('user','machine')]
+        [ValidateSet('', 'user', 'machine')]
         [string]$Scope = 'machine'
     )
 

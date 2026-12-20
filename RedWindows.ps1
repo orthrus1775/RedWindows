@@ -149,7 +149,7 @@ function Invoke-Stage2 {
 
         # Git needs a fresh session for PATH; keep it out of Install-AllPackages.
         $null = Install-WingetPackage 'Git'       'Git.Git'
-        $null = Install-WingetPackage 'Rust'      'Rustlang.Rustup'
+        $null = Install-WingetPackage 'Rust'      'Rustlang.Rustup'  -Scope ''
         $null = Install-WingetPackage 'ChooseNim' 'NimLang.ChooseNim'
         $null = Install-WingetPackage 'Python 3.13' 'Python.Python.3.13'
         Add-PythonFirewallRule
