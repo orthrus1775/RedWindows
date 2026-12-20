@@ -23,7 +23,8 @@ function ConvertTo-PackageTier {
     switch ($type) {
         'winget' {
             $id = [string]$TierSpec.id
-            return { Install-WingetPackage -Name $PackageName -Id $id }.GetNewClosure()
+            $scope = if ($TierSpec.PSObject.Properties['scope']) { [string]$TierSpec.scope } else { 'machine' }
+            return { Install-WingetPackage -Name $PackageName -Id $id -Scope $scope }.GetNewClosure()
         }
         'clone' {
             $repo = [string]$TierSpec.repo

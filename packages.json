@@ -271,7 +271,8 @@
       "tiers": [
         {
           "type": "winget",
-          "id": "Telerik.Fiddler.Classic"
+          "id": "Telerik.Fiddler.Classic",
+          "scope": ""
         }
       ]
     },
@@ -1395,9 +1396,27 @@
       "enabled": true,
       "tiers": [
         {
-          "type": "dotnet",
-          "repo": "davidmbillie/Hot-Potato",
-          "destRoot": "Potato"
+          "type": "multi",
+          "steps": [
+            {
+              "type": "dotnet",
+              "repo": "foxglovesec/Potato",
+              "destRoot": "Potato",
+              "slnPath": "source\\NHttp\\NHttp.sln"
+            },
+            {
+              "type": "dotnet",
+              "repo": "foxglovesec/Potato",
+              "destRoot": "Potato",
+              "slnPath": "source\\SharpCifs\\SharpCifs.sln"
+            },
+            {
+              "type": "dotnet",
+              "repo": "foxglovesec/Potato",
+              "destRoot": "Potato",
+              "slnPath": "source\\Potato\\Potato.sln"
+            }
+          ]
         }
       ]
     },
@@ -2150,19 +2169,6 @@
           "type": "clone",
           "repo": "https://git.churchofmalware.org/Nightmare_Eclipse/RedSun.git",
           "destRoot": "NightmareEclipse"
-        }
-      ]
-    },
-    {
-      "name": "RegPwn",
-      "category": "sharp",
-      "enabled": true,
-      "tiers": [
-        {
-          "type": "native",
-          "repo": "mdsecactivebreach/RegPwn",
-          "slnPath": "RegPwn\\RegPwn.sln",
-          "destRoot": "SharpTools"
         }
       ]
     },

@@ -236,6 +236,37 @@ function Repair-StandInCosturaFody {
     Set-Content -Path $target.FullName -Value $content -NoNewline
 }
 
+function Repair-CosturaFodyCompat {
+    param([string]$CloneDir)
+
+    # Fody 3.x's weaver scanner picks the highest Costura.Fody from NuGetPackageRoot. If 5.x is
+    # cached it calls WriteInfo() which doesn't exist in the Fody 3.x API → MissingMethodException.
+    # Fix: upgrade any project pinned to Fody 3.x → Fody 6.0.0 + Costura.Fody 4.1.0, which is
+    # compatible with both Costura.Fody 4.x and 5.x (WriteInfo exists in Fody 6.x).
+    Get-ChildItem -Path $CloneDir -Filter '*.csproj' -Recurse -ErrorAction SilentlyContinue |
+        ForEach-Object {
+            $csproj = $_.FullName
+            $content = Get-Content $csproj -Raw
+            if ($content -notmatch 'Fody\.3\.\d+\.\d+\\build\\Fody\.targets') { return }
+
+            Write-Status "[-] [$($_.BaseName)] upgrading Fody 3.x -> 6.0.0 / Costura.Fody 3.x -> 4.1.0" 'DarkGray'
+            $content = $content -replace 'Costura\.Fody\.\d+\.\d+\.\d+\\build\\Costura\.Fody\.(targets|props)',
+                                          'Costura.Fody.4.1.0\build\Costura.Fody.props'
+            $content = $content -replace 'Fody\.\d+\.\d+\.\d+\\build\\Fody\.targets',
+                                          'Fody.6.0.0\build\Fody.targets'
+            Set-Content $csproj -Value $content -NoNewline
+        }
+
+    Get-ChildItem -Path $CloneDir -Filter 'packages.config' -Recurse -ErrorAction SilentlyContinue |
+        ForEach-Object {
+            $pc = Get-Content $_.FullName -Raw
+            if ($pc -notmatch '"Fody" version="3\.\d+\.\d+"') { return }
+            $pc = $pc -replace '(<package id="Costura\.Fody" version=")[^"]+(")', '${1}4.1.0${2}'
+            $pc = $pc -replace '(<package id="Fody" version=")[^"]+(")', '${1}6.0.0${2}'
+            Set-Content $_.FullName -Value $pc -NoNewline
+        }
+}
+
 function Restore-LegacyHintPathPackages {
     param(
         [string]$CloneDir
@@ -405,6 +436,7 @@ function Install-FromSourceDotNet {
     Add-LegacyReferenceAssemblies -CloneDir $cloneDir
     Repair-WinRTHintPaths -CloneDir $cloneDir
     Repair-StandInCosturaFody -CloneDir $cloneDir
+    Repair-CosturaFodyCompat -CloneDir $cloneDir
 
     # Refresh PATH; package was just installed via winget in this process.
     Update-SessionPath

@@ -80,9 +80,10 @@ function Install-MsysToolchain {
         return $false
     }
 
-    $mingw64Gcc = 'C:\msys64\mingw64\bin\gcc.exe'
-    $mingw32Gcc = 'C:\msys64\mingw32\bin\gcc.exe'
-    if ((Test-Path $mingw64Gcc) -and (Test-Path $mingw32Gcc)) {
+    $mingw64Gcc  = 'C:\msys64\mingw64\bin\gcc.exe'
+    $mingw32Gcc  = 'C:\msys64\mingw32\bin\gcc.exe'
+    $mingw64Make = 'C:\msys64\mingw64\bin\mingw32-make.exe'
+    if ((Test-Path $mingw64Gcc) -and (Test-Path $mingw32Gcc) -and (Test-Path $mingw64Make)) {
         Write-Status "[+] [MSYS2 toolchain] already installed" 'DarkGray'
         Add-Result -Name 'MSYS2 toolchain' -Status Installed -Detail 'already present'
         return $true
@@ -95,14 +96,14 @@ function Install-MsysToolchain {
 
     # Need both mingw-w64 x64 and x86 toolchains for dual-arch BOF Makefiles.
     Write-Status "[-] [MSYS2 toolchain] installing base-devel, mingw-w64 x86_64/i686 gcc/cmake/qt6" 'Cyan'
-    C:\msys64\usr\bin\bash.exe -lc 'pacman -S --noconfirm --needed base-devel mingw-w64-x86_64-toolchain mingw-w64-i686-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-qt6' | Out-Null
+    C:\msys64\usr\bin\bash.exe -lc 'pacman -S --noconfirm --needed base-devel mingw-w64-x86_64-toolchain mingw-w64-i686-toolchain mingw-w64-x86_64-make mingw-w64-x86_64-cmake mingw-w64-x86_64-qt6' | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Write-Status "[!] [MSYS2 toolchain] pacman install failed (exit $LASTEXITCODE)" 'Yellow'
         return $false
     }
 
-    if (-not (Test-Path $mingw64Gcc) -or -not (Test-Path $mingw32Gcc)) {
-        Write-Status "[!] [MSYS2 toolchain] pacman succeeded but gcc.exe not found at $mingw64Gcc or $mingw32Gcc" 'Yellow'
+    if (-not (Test-Path $mingw64Gcc) -or -not (Test-Path $mingw32Gcc) -or -not (Test-Path $mingw64Make)) {
+        Write-Status "[!] [MSYS2 toolchain] pacman succeeded but gcc.exe or mingw32-make.exe not found" 'Yellow'
         return $false
     }
 
@@ -247,7 +248,7 @@ function Install-VS2022Components {
 }
 
 function Install-Jdk17 {
-    $jdkUrl  = 'https://download.java.net/java/GA/jdk17.0.2/dfd4a8d0985749f896bed50d99f26a2/8/GPL/openjdk-17.0.2_windows-x64_bin.zip'
+    $jdkUrl  = 'https://download.java.net/java/GA/jdk17.0.2/dfd4a8d0985749f896bed50d7138ee7f/8/GPL/openjdk-17.0.2_windows-x64_bin.zip'
     $jdkHome = 'C:\Program Files\jdk-17.0.2'
     $jdkBin  = Join-Path $jdkHome 'bin'
 
