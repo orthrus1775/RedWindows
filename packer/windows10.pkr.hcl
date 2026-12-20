@@ -104,6 +104,7 @@ source "vmware-iso" "windows10" {
 
   vmx_data = {
     "firmware"                                  = "bios"
+    "vhv.enable"                                = "TRUE"  # expose VT-x/AMD-V to guest (required for WSL2)
     "gui.fitguestusingnativedisplayresolution" = "TRUE"
   }
 }

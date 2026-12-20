@@ -45,6 +45,41 @@ yourself afterward to install the toolset.
   it has guest IP + WinRM (can look hung). Set `PACKER_LOG=1` for verbose
   output if a build appears stalled.
 
+#### WSL2 and nested virtualization
+
+The built VM runs WSL2 (`RedWindows.ps1` installs it in Stage 2). WSL2 requires
+VMware to expose VT-x/AMD-V to the guest (`vhv.enable = TRUE` in the VMX).
+Two host-side conditions block this:
+
+**1. Hyper-V launch type** — confirm it is off:
+```powershell
+bcdedit /enum | findstr -i hypervisor
+# should show: hypervisorlaunchtype    Off
+```
+If it shows `Auto`, disable it and reboot:
+```powershell
+bcdedit /set hypervisorlaunchtype off
+Restart-Computer
+```
+
+**2. Memory Integrity (HVCI / Core Isolation)** — this runs a hypervisor even
+when Hyper-V is off and blocks `vhv.enable`:
+```powershell
+(Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root\Microsoft\Windows\DeviceGuard).SecurityServicesRunning
+# 2 = Memory Integrity is active (must be disabled)
+```
+Disable via **Windows Security → Device Security → Core Isolation → Memory
+Integrity → Off → Reboot**, or:
+```powershell
+Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' -Name 'Enabled' -Value 0
+Restart-Computer
+```
+
+Once both checks pass, `vhv.enable` will allow the VM to start and WSL2 will
+work inside the guest. If you cannot or do not want to disable Memory Integrity,
+set `$script:SkipWsl = $true` in `RedWindows.ps1` before running to bypass the
+WSL install entirely.
+
 ### Windows 10
 
 **Firmware**: BIOS | **Disk**: MBR | **autounattend delivery**: floppy (A:\\)

@@ -38,6 +38,7 @@ $script:RangeAdminUsername  = 'range_admin'
 $script:RangeAdminPassword  = '1qaz2wsx!QAZ@WSX'
 $script:GitHubToken         = ''   # optional PAT - increases API rate limit from 60 to 5000/hr
 $script:RebuildOnly         = $false  # set by Rebuild.ps1 to skip git clone/pull steps
+$script:SkipWsl             = $false  # set true on VMware hosts with Hyper-V (nested virt unavailable)
 
 # =============================================================================
 # Library loader
@@ -122,7 +123,7 @@ function Invoke-Stage1 {
         Set-PasswordNeverExpires
 
         Install-Winget
-        Install-Wsl
+        if (-not $script:SkipWsl) { Install-Wsl }
 
         Complete-Stage -NextStage 2
     } catch {
@@ -139,12 +140,17 @@ function Invoke-Stage2 {
 
     try {
         Disable-WindowsDefender
-        $null = Complete-Wsl
+        if ($script:SkipWsl) {
+            Write-Status "[-] [WSL] SkipWsl = true - skipping (nested virt unavailable on this host)" 'DarkGray'
+            Add-Result -Name 'WSL distro' -Status Skipped -Detail 'SkipWsl flag set'
+        } else {
+            $null = Complete-Wsl
+        }
 
         # Git needs a fresh session for PATH; keep it out of Install-AllPackages.
         $null = Install-WingetPackage 'Git'       'Git.Git'
         $null = Install-WingetPackage 'Rust'      'Rustlang.Rustup'
-        $null = Install-WingetPackage 'ChooseNim' 'NimLang.ChooseNim'
+        $null = Install-WingetPackage 'ChooseNim' 'NimLang.ChooseNim' -Scope machine
         $null = Install-WingetPackage 'Python 3.13' 'Python.Python.3.13'
         Add-PythonFirewallRule
         Complete-Stage -NextStage 3

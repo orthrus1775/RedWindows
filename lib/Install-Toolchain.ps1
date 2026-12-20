@@ -1,24 +1,40 @@
 function Install-ChooseNim {
     Update-SessionPath
-    if (Get-Command nim -ErrorAction SilentlyContinue) {
+
+    # nim.exe may be installed but .nimble\bin not yet on session PATH
+    $nimDirect = Join-Path $env:USERPROFILE '.nimble\bin\nim.exe'
+    if ((Get-Command nim -ErrorAction SilentlyContinue) -or (Test-Path $nimDirect)) {
         Write-Status "[+] [ChooseNim] Nim already installed" 'DarkGray'
         Add-Result -Name 'ChooseNim' -Status Installed -Detail 'already present'
         return $true
     }
-    if (-not (Get-Command choosenim -ErrorAction SilentlyContinue)) {
-        Write-Status "[!] [ChooseNim] choosenim is not on PATH - install it via winget first" 'Yellow'
-        Add-Result -Name 'ChooseNim' -Status Failed -Detail 'choosenim not on PATH'
+
+    # choosenim.exe lands in .nimble\bin after winget install - add it to session PATH
+    # if Update-SessionPath didn't pick it up (winget may update registry after the read)
+    $choosenimDirect = Join-Path $env:USERPROFILE '.nimble\bin\choosenim.exe'
+    $choosenimExe = if (Get-Command choosenim -ErrorAction SilentlyContinue) {
+        'choosenim'
+    } elseif (Test-Path $choosenimDirect) {
+        $choosenimDirect
+    } else {
+        $null
+    }
+
+    if (-not $choosenimExe) {
+        Write-Status "[!] [ChooseNim] choosenim not on PATH and not at $choosenimDirect" 'Yellow'
+        Add-Result -Name 'ChooseNim' -Status Failed -Detail 'choosenim not found'
         return $false
     }
 
-    Write-Status "[-] [ChooseNim] choosenim stable --firstInstall" 'Cyan'
-    Invoke-NativeQuiet { choosenim stable --firstInstall 2>$null | Out-Null }
+    Write-Status "[-] [ChooseNim] $choosenimExe stable --firstInstall" 'Cyan'
+    Invoke-NativeQuiet { & $choosenimExe stable --firstInstall }
     if ($LASTEXITCODE -ne 0) {
-        Write-Status "[!] [ChooseNim] 'choosenim stable --firstInstall' failed (exit $LASTEXITCODE)" 'Yellow'
+        Write-Status "[!] [ChooseNim] choosenim stable --firstInstall failed (exit $LASTEXITCODE)" 'Yellow'
         Add-Result -Name 'ChooseNim' -Status Failed -Detail "choosenim stable (exit $LASTEXITCODE)"
         return $false
     }
 
+    Update-SessionPath  # pick up .nimble\bin after choosenim adds it
     Write-Status "[+] [ChooseNim] Nim installed, .nimble\bin added to PATH" 'Green'
     Add-Result -Name 'ChooseNim' -Status Installed -Detail 'choosenim stable --firstInstall'
     return $true
@@ -382,13 +398,25 @@ function Install-VulnConfig {
     $scriptUrl = 'https://raw.githubusercontent.com/orthrus1775/Windows-PrivEsc-Setup/master/vuln-config.ps1'
     $destFile  = Join-Path $script:DlRoot 'vuln-config.ps1'
 
-    Write-Status "[-] [VulnConfig] downloading vuln-config.ps1" 'Cyan'
-    try {
-        Invoke-WebRequest -Uri $scriptUrl -OutFile $destFile -UseBasicParsing
-    } catch {
-        Write-Status "[!] [VulnConfig] download failed: $($_.Exception.Message)" 'Yellow'
-        Add-Result -Name 'VulnConfig' -Status Failed -Detail $_.Exception.Message
-        return $false
+    # Guard: a previous stage retry may have left a vuln-config process still running.
+    $running = Get-Process -Name powershell, pwsh -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -match 'vuln-config' }
+    if ($running) {
+        Write-Status "[!] [VulnConfig] process already running (PID $($running.Id)) - waiting for it to finish" 'Yellow'
+        $running | Wait-Process -Timeout 300 -ErrorAction SilentlyContinue
+    }
+
+    if (Test-Path -LiteralPath $destFile) {
+        Write-Status "[+] [VulnConfig] reusing cached vuln-config.ps1" 'DarkGray'
+    } else {
+        Write-Status "[-] [VulnConfig] downloading vuln-config.ps1" 'Cyan'
+        try {
+            Invoke-WebRequest -Uri $scriptUrl -OutFile $destFile -UseBasicParsing
+        } catch {
+            Write-Status "[!] [VulnConfig] download failed: $($_.Exception.Message)" 'Yellow'
+            Add-Result -Name 'VulnConfig' -Status Failed -Detail $_.Exception.Message
+            return $false
+        }
     }
 
     # Run vuln-config in a child process to avoid function/name collisions.

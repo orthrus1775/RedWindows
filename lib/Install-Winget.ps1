@@ -1,7 +1,9 @@
 function Install-WingetPackage {
     param(
-        [string]$Name, 
-        [string]$Id
+        [string]$Name,
+        [string]$Id,
+        [ValidateSet('user','machine')]
+        [string]$Scope
     )
 
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
@@ -19,10 +21,14 @@ function Install-WingetPackage {
         return $true
     }
 
-    # Pipe to Out-Host so winget stdout isn't part of the return value (always-truthy).
+    # Pipe through a filter that strips the -\|/ spinner lines winget emits during
+    # download. The progress bar block characters are kept (they show download size).
     # --source winget prevents the "multiple sources" ambiguity error when a package
     # is listed in both the winget source and the Microsoft Store.
-    winget install --id $Id -e --source winget --accept-source-agreements --accept-package-agreements | Out-Host
+    $scopeArg = if ($Scope) { @('--scope', $Scope) } else { @() }
+    winget install --id $Id -e --source winget --accept-source-agreements --accept-package-agreements @scopeArg |
+        Where-Object { $_ -notmatch '^\s*[-\\|/]\s*$' } |
+        Out-Host
     if ($LASTEXITCODE -eq 0) {
         Write-Status "[+] [$Name] installed via winget" 'Green'
         Add-Result -Name $Name -Status Installed -Detail "winget:$Id"
