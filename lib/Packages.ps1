@@ -67,10 +67,10 @@ function ConvertTo-PackageTier {
                 $params = @{
                     Name          = $PackageName
                     Repo          = $repo
-                    SlnPath       = $slnPath
                     DestRoot      = $destRoot
                     Configuration = $configuration
                 }
+                if ($slnPath) { $params.SlnPath = $slnPath }
                 if ($platform) { $params.Platform = $platform }
                 if ($ref) { $params.Ref = $ref }
                 if ($platformToolset) { $params.PlatformToolset = $platformToolset }

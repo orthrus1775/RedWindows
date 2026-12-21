@@ -551,11 +551,13 @@ function Install-ConfuseEx {
             if ($LASTEXITCODE -ne 0) { throw "git clone dnlib failed (exit $LASTEXITCODE)" }
         }
 
+        Add-LegacyReferenceAssemblies -CloneDir $cloneDir
+
         Push-Location $cloneDir
         try {
             Invoke-NativeQuiet { dotnet restore Confuser2.sln 2>&1 | Out-Null }
             if ($LASTEXITCODE -ne 0) { throw "dotnet restore failed (exit $LASTEXITCODE)" }
-            Invoke-NativeQuiet { dotnet build Confuser2.sln -c Release 2>&1 | Out-Null }
+            dotnet build Confuser2.sln -c Release
             if ($LASTEXITCODE -ne 0) { throw "dotnet build failed (exit $LASTEXITCODE)" }
         } finally {
             Pop-Location
@@ -577,11 +579,14 @@ function Install-FaceDancerOffline {
     Update-SessionPath
 
     $fdDir = Join-Path $script:ToolsRoot 'FaceDancer'
-    $releaseExe = Join-Path $fdDir 'target\release\FaceDancer.exe'
     $rootExe = Join-Path $fdDir 'FaceDancer.exe'
     if (-not (Test-Path -LiteralPath $rootExe)) {
-        if (Test-Path -LiteralPath $releaseExe) {
-            Copy-Item -LiteralPath $releaseExe -Destination $rootExe -Force
+        $src = @(
+            (Join-Path $fdDir 'target\x86_64-pc-windows-gnu\release\FaceDancer.exe'),
+            (Join-Path $fdDir 'target\release\FaceDancer.exe')
+        ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+        if ($src) {
+            Copy-Item -LiteralPath $src -Destination $rootExe -Force
         } else {
             Write-Status "[!] [FaceDancer offline] FaceDancer.exe not found under $fdDir - build FaceDancer first" 'Yellow'
             Add-Result -Name 'FaceDancer offline' -Status Failed -Detail 'FaceDancer.exe missing'
@@ -814,6 +819,7 @@ function Install-Reflectra {
     $kitUnix = ConvertTo-WslPath $kit
     $setup = @'
 set -euo pipefail
+export PATH="$HOME/.local/bin:$PATH"
 KIT='__KIT__'
 cd "$KIT"
 chmod +x install.sh build.sh

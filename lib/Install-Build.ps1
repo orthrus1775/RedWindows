@@ -950,9 +950,8 @@ function Install-FromSourceNative {
         [string]$Name,
         [string]$Repo,
         [string]$DestRoot = $script:ToolsRoot,
-        # Required: native repos often ship multiple solutions; don't guess.
-        [Parameter(Mandatory)]
-        [string]$SlnPath,
+            # Optional: if omitted, auto-detects a single .sln under the clone dir.
+        [string]$SlnPath = '',
         [string]$Platform,
         [string]$Configuration = 'Release',
         [string]$Ref,
@@ -973,10 +972,21 @@ function Install-FromSourceNative {
         return $false
     }
 
-    $projectFile = Join-Path $cloneDir $SlnPath
-    if (-not (Test-Path $projectFile)) {
-        Write-Status "[!] [$Name] specified SlnPath '$SlnPath' not found under $cloneDir" 'Yellow'
-        return $false
+    if ([string]::IsNullOrEmpty($SlnPath)) {
+        $found = Get-ChildItem -Path $cloneDir -Filter '*.sln' -Recurse -ErrorAction SilentlyContinue |
+                 Select-Object -First 1
+        if (-not $found) {
+            Write-Status "[!] [$Name] no .sln found under $cloneDir and SlnPath not specified" 'Yellow'
+            return $false
+        }
+        $projectFile = $found.FullName
+        Write-Status "[-] [$Name] auto-detected solution: $($found.Name)" 'DarkGray'
+    } else {
+        $projectFile = Join-Path $cloneDir $SlnPath
+        if (-not (Test-Path $projectFile)) {
+            Write-Status "[!] [$Name] specified SlnPath '$SlnPath' not found under $cloneDir" 'Yellow'
+            return $false
+        }
     }
 
     $msbuildExe = $MsBuildPath
